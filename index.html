@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ShopNova — Demo Store</title>
+<meta name="description" content="ShopNova: a fictional, fully simulated demo storefront. No real transactions." />
+
+<!-- Tailwind (CDN, utility classes only) -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+
+<!-- React + Babel (no build step) -->
+<script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<style>
+  body { font-family: 'Inter', sans-serif; }
+  .font-display { font-family: 'Space Grotesk', sans-serif; }
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+  * { scrollbar-width: thin; }
+  @keyframes pop { 0% { transform: scale(0.8); opacity:0 } 100% { transform: scale(1); opacity:1 } }
+  @keyframes slideUp { 0% { transform: translateY(12px); opacity:0 } 100% { transform: translateY(0); opacity:1 } }
+  @keyframes slideIn { 0% { transform: translateX(100%);} 100% { transform: translateX(0);} }
+  .animate-pop { animation: pop 0.35s ease; }
+  .animate-slideUp { animation: slideUp 0.4s ease; }
+  .animate-slideIn { animation: slideIn 0.3s ease; }
+  @media (prefers-reduced-motion: reduce) {
+    .animate-pop, .animate-slideUp, .animate-slideIn { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="env,react">
+const { useState, useMemo, useRef, Fragment } = React;
+
+/* ---------------------------------------------------------------
+   ShopNova — a fictional, fully simulated demo storefront.
+   No real payments, no real data collection, nothing leaves memory.
+----------------------------------------------------------------*/
+
+const PALETTE = {
+  base: "#FAFAF8",
+  baseAlt: "#F1EEFB",
+  ink: "#14121F",
+  surfaceDark: "#1E1B2E",
+  surfaceDarkAlt: "#262238",
+  primary: "#6C4CE0",
+  primaryDark: "#5636C4",
+  coral: "#FF6B4A",
+  mint: "#2FBF8F",
+  muted: "#8A8798",
+};
+
+/* ---- Minimal inline icon set (SVG path data only, no external deps) ---- */
+const ICONS = {
+  ShoppingCart: '<circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>',
+  Search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+  Star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>',
+  Plus: '<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>',
+  Minus: '<line x1="5" y1="12" x2="19" y2="12"></line>',
+  X: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+  Sun: '<circle cx="12" cy="12" r="4"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>',
+  Moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>',
+  CreditCard: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line>',
+  Wallet: '<rect x="2" y="6" width="20" height="13" rx="2"></rect><path d="M22 11h-4a2 2 0 0 0 0 4h4"></path>',
+  Truck: '<rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle>',
+  CheckCircle2: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+  ChevronLeft: '<polyline points="15 18 9 12 15 6"></polyline>',
+  Smartphone: '<rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line>',
+  Shirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path>',
+  Gamepad2: '<path d="M17 4H7a5 5 0 0 0-5 5v4a5 5 0 0 0 5 5h.9a2 2 0 0 0 1.64-.86l.5-.71a2 2 0 0 1 1.64-.86h2.64a2 2 0 0 1 1.64.86l.5.71a2 2 0 0 0 1.64.86h.9a5 5 0 0 0 5-5V9a5 5 0 0 0-5-5Z"></path><path d="M6 12h4M8 10v4"></path><circle cx="15" cy="13" r="1"></circle><circle cx="18" cy="10" r="1"></circle>',
+  Headphones: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>',
+  Sofa: '<path d="M5 10V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"></path><rect x="3" y="10" width="18" height="7" rx="2"></rect><line x1="3" y1="17" x2="3" y2="20"></line><line x1="21" y1="17" x2="21" y2="20"></line>',
+  Sparkles: '<path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3z"></path><path d="M19 13l.75 2.25L22 16l-2.25.75L19 19l-.75-2.25L16 16l2.25-.75L19 13z"></path>',
+  ShieldAlert: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>',
+  MapPin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle>',
+  Package: '<line x1="16.5" y1="9.4" x2="7.5" y2="4.21"></line><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line>',
+};
+
+function Icon({ name, size = 16, color = "currentColor", fill = "none", strokeWidth = 2, className = "", style = {} }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24"
+      fill={fill} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
+      className={className} style={style}
+      dangerouslySetInnerHTML={{ __html: ICONS[name] || "" }}
+    />
+  );
+}
+
+const CATEGORIES = [
+  { id: "electronics", label: "Electronics", icon: "Smartphone" },
+  { id: "fashion", label: "Fashion", icon: "Shirt" },
+  { id: "gaming", label: "Gaming", icon: "Gamepad2" },
+  { id: "accessories", label: "Accessories", icon: "Headphones" },
+  { id: "home", label: "Home", icon: "Sofa" },
+];
+
+const GRADIENTS = [
+  ["#6C4CE0", "#9D8CF0"],
+  ["#FF6B4A", "#FFB199"],
+  ["#2FBF8F", "#8DE5C4"],
+  ["#3E8EF7", "#9CC5FB"],
+  ["#E0507A", "#F3A9C0"],
+  ["#F2B705", "#FBE08A"],
+];
+
+const PRODUCTS = [
+  { id: "p1", name: "Novabeam Wireless Earbuds", category: "electronics", price: 2499, mrp: 3299, rating: 4.4, reviews: 812, icon: "Headphones", grad: 0, desc: "Fictional demo earbuds with an imaginary 28-hour battery and pretend active noise cancellation. Perfect for browsing this mock store in style." },
+  { id: "p2", name: "Pulsegrid Smartwatch X2", category: "electronics", price: 4999, mrp: 6499, rating: 4.2, reviews: 543, icon: "Smartphone", grad: 3, desc: "A made-up smartwatch with a simulated heart-rate sensor and demo-only sleep tracking. Not a real product — just here to look good in your cart." },
+  { id: "p3", name: "DriftCore Bluetooth Speaker", category: "electronics", price: 1899, mrp: 2399, rating: 4.6, reviews: 1204, icon: "Sparkles", grad: 2, desc: "Imaginary 360° sound from a speaker that only exists in this demo. Fake IPX7 rating included, because why not." },
+  { id: "p4", name: "Cloudstitch Oversized Hoodie", category: "fashion", price: 1299, mrp: 1799, rating: 4.3, reviews: 302, icon: "Shirt", grad: 1, desc: "Soft (fictional) fleece hoodie in a relaxed cut. Demo fabric, demo stitching, entirely for show." },
+  { id: "p5", name: "Marrow Denim Jacket", category: "fashion", price: 2199, mrp: 2999, rating: 4.1, reviews: 187, icon: "Shirt", grad: 4, desc: "A pretend classic-fit denim jacket. Great for a mock lookbook, useless in real weather since it doesn't exist." },
+  { id: "p6", name: "Trailrunner Canvas Sneakers", category: "fashion", price: 1599, mrp: 2099, rating: 4.5, reviews: 429, icon: "Shirt", grad: 5, desc: "Fictional low-top sneakers with a fake cushioned sole. Sized only in this demo's imagination." },
+  { id: "p7", name: "Voidstrike Pro Controller", category: "gaming", price: 3299, mrp: 3999, rating: 4.7, reviews: 998, icon: "Gamepad2", grad: 0, desc: "A demo controller with imaginary hair-trigger buttons and made-up haptic feedback zones." },
+  { id: "p8", name: "Emberlight Mechanical Keyboard", category: "gaming", price: 3799, mrp: 4599, rating: 4.6, reviews: 671, icon: "Gamepad2", grad: 2, desc: "Fictional hot-swappable switches, fake per-key RGB, zero actual keystrokes ever registered." },
+  { id: "p9", name: "Nebula 27\" Gaming Monitor", category: "gaming", price: 15999, mrp: 19999, rating: 4.5, reviews: 256, icon: "Gamepad2", grad: 3, desc: "A pretend 165Hz panel with a made-up 1ms response time. Exists only inside ShopNova." },
+  { id: "p10", name: "Basecamp Leather Wallet", category: "accessories", price: 899, mrp: 1199, rating: 4.3, reviews: 341, icon: "Wallet", grad: 4, desc: "Simulated genuine-leather wallet with fictional RFID blocking. Holds zero real cards." },
+  { id: "p11", name: "Orbiter Sunglasses", category: "accessories", price: 799, mrp: 1099, rating: 4.0, reviews: 152, icon: "Sparkles", grad: 5, desc: "Demo polarized lenses in an imaginary UV-400 coating. Looks sharp in a mock catalog." },
+  { id: "p12", name: "Lumen Desk Lamp", category: "home", price: 1199, mrp: 1599, rating: 4.4, reviews: 289, icon: "Sofa", grad: 1, desc: "A fictional dimmable desk lamp with pretend warm/cool modes. Never actually lights a room." },
+  { id: "p13", name: "Hearthstone Ceramic Mug Set", category: "home", price: 549, mrp: 799, rating: 4.6, reviews: 410, icon: "Sofa", grad: 2, desc: "Set of 4 demo mugs. Microwave-safe in theory only, since none of this is real." },
+  { id: "p14", name: "Aurafold Throw Blanket", category: "home", price: 1099, mrp: 1499, rating: 4.5, reviews: 233, icon: "Sofa", grad: 0, desc: "Imaginary sherpa-lined blanket for a mock living room. Zero real thread count." },
+];
+
+const fmt = (n) => "₹" + n.toLocaleString("en-IN");
+
+function genOrderId() {
+  return "DEMO-" + Math.floor(100000 + Math.random() * 899999);
+}
+
+function deliveryDateString() {
+  const d = new Date();
+  d.setDate(d.getDate() + 4);
+  return d.toLocaleDateString("en-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+}
+
+/* ---------------- Reusable bits ---------------- */
+
+function PriceTag({ price, mrp, size = "md", dark }) {
+  const big = size === "lg";
+  return (
+    <div className="inline-flex items-center gap-2">
+      <span
+        className={`relative inline-flex items-center font-bold ${big ? "text-2xl px-4 py-1.5" : "text-sm px-3 py-1"} rounded`}
+        style={{
+          fontFamily: "'JetBrains Mono', monospace",
+          background: dark ? PALETTE.surfaceDarkAlt : "#fff",
+          color: PALETTE.primary,
+          border: `1.5px dashed ${PALETTE.primary}66`,
+        }}
+      >
+        <span
+          className="absolute -left-1.5 top-1/2 -translate-y-1/2 rounded-full"
+          style={{ width: big ? 10 : 7, height: big ? 10 : 7, background: dark ? PALETTE.surfaceDark : PALETTE.base, border: `1.5px dashed ${PALETTE.primary}66` }}
+        />
+        {fmt(price)}
+      </span>
+      {mrp && mrp > price && (
+        <span className={`${big ? "text-base" : "text-xs"} line-through`} style={{ color: PALETTE.muted }}>
+          {fmt(mrp)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Stars({ rating, dark }) {
+  return (
+    <div className="flex items-center gap-1">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Icon
+          key={i}
+          name="Star"
+          size={14}
+          fill={i <= Math.round(rating) ? PALETTE.coral : "none"}
+          color={i <= Math.round(rating) ? PALETTE.coral : dark ? "#4a4560" : "#d8d5e6"}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Swatch({ product, className = "" }) {
+  const [c1, c2] = GRADIENTS[product.grad];
+  return (
+    <div
+      className={`relative flex items-center justify-center overflow-hidden ${className}`}
+      style={{ background: `linear-gradient(135deg, ${c1}, ${c2})` }}
+    >
+      <div className="absolute inset-0 opacity-20" style={{
+        backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.5) 1px, transparent 1px)",
+        backgroundSize: "14px 14px",
+      }} />
+      <Icon name={product.icon} size={48} color="#fff" strokeWidth={1.4} className="drop-shadow-lg" style={{ width: "38%", height: "38%" }} />
+    </div>
+  );
+}
+
+function Badge({ children, tone = "primary" }) {
+  const colors = { primary: PALETTE.primary, coral: PALETTE.coral, mint: PALETTE.mint };
+  return (
+    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full tracking-wide" style={{ background: `${colors[tone]}22`, color: colors[tone] }}>
+      {children}
+    </span>
+  );
+}
+
+/* ---------------- App ---------------- */
+
+function App() {
+  const [dark, setDark] = useState(false);
+  const [page, setPage] = useState("home");
+  const [selectedId, setSelectedId] = useState(null);
+  const [query, setQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [cart, setCart] = useState([]);
+  const [toasts, setToasts] = useState([]);
+  const [checkoutStep, setCheckoutStep] = useState(0);
+  const [address, setAddress] = useState({
+    fullName: "Aarav Sharma",
+    mobile: "98765 43210",
+    house: "Flat 12B, Silverline Residency",
+    street: "MG Road",
+    city: "Pune",
+    state: "Maharashtra",
+    pin: "411001",
+  });
+  const [paymentMethod, setPaymentMethod] = useState("card");
+  const [order, setOrder] = useState(null);
+  const toastId = useRef(0);
+
+  const theme = dark
+    ? { bg: PALETTE.ink, surface: PALETTE.surfaceDark, surfaceAlt: PALETTE.surfaceDarkAlt, text: "#F4F2FA", sub: "#A9A5BE", border: "#332F49" }
+    : { bg: PALETTE.base, surface: "#FFFFFF", surfaceAlt: PALETTE.baseAlt, text: PALETTE.ink, sub: "#66627A", border: "#E7E3F5" };
+
+  function pushToast(message, tone = "primary") {
+    const id = ++toastId.current;
+    setToasts((t) => [...t, { id, message, tone }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600);
+  }
+
+  function goto(p) {
+    setPage(p);
+    window.scrollTo && window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openProduct(id) {
+    setSelectedId(id);
+    goto("product");
+  }
+
+  function addToCart(id, qty = 1) {
+    setCart((c) => {
+      const existing = c.find((i) => i.id === id);
+      if (existing) return c.map((i) => (i.id === id ? { ...i, qty: i.qty + qty } : i));
+      return [...c, { id, qty }];
+    });
+    const p = PRODUCTS.find((p) => p.id === id);
+    pushToast(`Added "${p.name}" to cart`, "mint");
+  }
+
+  function buyNow(id, qty = 1) {
+    addToCart(id, qty);
+    goto("cart");
+  }
+
+  function updateQty(id, delta) {
+    setCart((c) => c.map((i) => (i.id === id ? { ...i, qty: Math.max(1, i.qty + delta) } : i)).filter((i) => i.qty > 0));
+  }
+
+  function removeFromCart(id) {
+    setCart((c) => c.filter((i) => i.id !== id));
+    pushToast("Removed from cart", "coral");
+  }
+
+  const cartCount = cart.reduce((s, i) => s + i.qty, 0);
+  const cartItems = cart.map((i) => ({ ...i, product: PRODUCTS.find((p) => p.id === i.id) }));
+  const subtotal = cartItems.reduce((s, i) => s + i.product.price * i.qty, 0);
+  const delivery = subtotal > 2000 || subtotal === 0 ? 0 : 79;
+  const total = subtotal + delivery;
+
+  const filteredProducts = useMemo(() => {
+    return PRODUCTS.filter((p) => {
+      const matchesQuery = p.name.toLowerCase().includes(query.toLowerCase());
+      const matchesCat = activeCategory === "all" || p.category === activeCategory;
+      return matchesQuery && matchesCat;
+    });
+  }, [query, activeCategory]);
+
+  const selectedProduct = PRODUCTS.find((p) => p.id === selectedId);
+
+  function placeOrder() {
+    const newOrder = {
+      id: genOrderId(),
+      date: deliveryDateString(),
+      payment: paymentMethod,
+      address: { ...address },
+      items: cartItems,
+      total,
+    };
+    setOrder(newOrder);
+    setCart([]);
+    setCheckoutStep(0);
+    goto("success");
+  }
+
+  return (
+    <div style={{ background: theme.bg, color: theme.text, minHeight: "100vh" }} className="transition-colors duration-300">
+      <div className="text-center text-xs font-semibold py-1.5 px-3" style={{ background: PALETTE.ink, color: "#fff" }}>
+        <Icon name="ShieldAlert" size={13} className="inline -mt-0.5 mr-1.5" />
+        DEMO / MOCK STORE — No real transactions, no real data collected
+      </div>
+
+      <header className="sticky top-0 z-30 backdrop-blur border-b" style={{ background: dark ? `${PALETTE.ink}E6` : `#FFFFFFE6`, borderColor: theme.border }}>
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+          <button onClick={() => goto("home")} className="flex items-center gap-1.5 shrink-0">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `linear-gradient(135deg, ${PALETTE.primary}, ${PALETTE.coral})` }}>
+              <Icon name="Sparkles" size={16} color="#fff" fill="#fff" />
+            </div>
+            <span className="font-display font-bold text-lg tracking-tight">ShopNova</span>
+          </button>
+
+          <div className="flex-1 hidden sm:flex items-center relative max-w-md ml-4">
+            <Icon name="Search" size={16} className="absolute left-3" color={theme.sub} />
+            <input
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); goto("home"); }}
+              placeholder="Search demo products..."
+              className="w-full pl-9 pr-3 py-2 rounded-full text-sm outline-none border"
+              style={{ background: theme.surfaceAlt, borderColor: theme.border, color: theme.text }}
+            />
+          </div>
+
+          <div className="flex-1 sm:hidden" />
+
+          <button onClick={() => setDark((d) => !d)} className="p-2 rounded-full shrink-0" style={{ background: theme.surfaceAlt }} aria-label="Toggle dark mode">
+            <Icon name={dark ? "Sun" : "Moon"} size={17} />
+          </button>
+
+          <button onClick={() => goto("cart")} className="relative p-2 rounded-full shrink-0" style={{ background: theme.surfaceAlt }} aria-label="Cart">
+            <Icon name="ShoppingCart" size={17} />
+            {cartCount > 0 && (
+              <span className="absolute -top-1 -right-1 text-[10px] font-bold rounded-full flex items-center justify-center animate-pop" style={{ background: PALETTE.coral, color: "#fff", minWidth: 18, height: 18 }}>
+                {cartCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div className="sm:hidden px-4 pb-3">
+          <div className="flex items-center relative">
+            <Icon name="Search" size={16} className="absolute left-3" color={theme.sub} />
+            <input
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); goto("home"); }}
+              placeholder="Search demo products..."
+              className="w-full pl-9 pr-3 py-2 rounded-full text-sm outline-none border"
+              style={{ background: theme.surfaceAlt, borderColor: theme.border, color: theme.text }}
+            />
+          </div>
+        </div>
+
+        {page === "home" && (
+          <div className="max-w-6xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto">
+            <CategoryChip label="All" active={activeCategory === "all"} onClick={() => setActiveCategory("all")} theme={theme} />
+            {CATEGORIES.map((c) => (
+              <CategoryChip key={c.id} label={c.label} icon={c.icon} active={activeCategory === c.id} onClick={() => setActiveCategory(c.id)} theme={theme} />
+            ))}
+          </div>
+        )}
+      </header>
+
+      <main className="max-w-6xl mx-auto px-4 pb-24">
+        {page === "home" && (
+          <HomePage theme={theme} dark={dark} products={filteredProducts} onOpen={openProduct} onAdd={addToCart} onBuy={buyNow} query={query} />
+        )}
+        {page === "product" && selectedProduct && (
+          <ProductPage theme={theme} dark={dark} product={selectedProduct} onAdd={addToCart} onBuy={buyNow} onBack={() => goto("home")} />
+        )}
+        {page === "cart" && (
+          <CartPage theme={theme} dark={dark} items={cartItems} updateQty={updateQty} removeFromCart={removeFromCart} subtotal={subtotal} delivery={delivery} total={total} onCheckout={() => goto("checkout")} onContinue={() => goto("home")} />
+        )}
+        {page === "checkout" && (
+          <CheckoutPage theme={theme} dark={dark} step={checkoutStep} setStep={setCheckoutStep} address={address} setAddress={setAddress} paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} subtotal={subtotal} delivery={delivery} total={total} items={cartItems} onPlaceOrder={placeOrder} />
+        )}
+        {page === "success" && order && <SuccessPage theme={theme} dark={dark} order={order} onHome={() => goto("home")} />}
+      </main>
+
+      <footer className="text-center text-xs py-6 border-t" style={{ borderColor: theme.border, color: theme.sub }}>
+        ShopNova is a fictional demo storefront built for educational/portfolio purposes. All products, prices and reviews are invented.
+      </footer>
+
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 items-end">
+        {toasts.map((t) => (
+          <div key={t.id} className="animate-slideIn px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg flex items-center gap-2" style={{ background: t.tone === "mint" ? PALETTE.mint : t.tone === "coral" ? PALETTE.coral : PALETTE.primary, color: "#fff" }}>
+            {t.tone === "mint" ? <Icon name="CheckCircle2" size={15} /> : null}
+            {t.message}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CategoryChip({ label, icon, active, onClick, theme }) {
+  return (
+    <button onClick={onClick} className="shrink-0 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors" style={{ background: active ? PALETTE.primary : "transparent", color: active ? "#fff" : theme.sub, borderColor: active ? PALETTE.primary : theme.border }}>
+      {icon && <Icon name={icon} size={13} />}
+      {label}
+    </button>
+  );
+}
+
+/* ---------------- Home ---------------- */
+
+function HomePage({ theme, dark, products, onOpen, onAdd, onBuy, query }) {
+  return (
+    <div>
+      <section className="rounded-3xl my-6 px-6 sm:px-10 py-10 sm:py-14 relative overflow-hidden animate-slideUp" style={{ background: `linear-gradient(120deg, ${PALETTE.primary}, ${PALETTE.primaryDark})` }}>
+        <div className="absolute -right-10 -top-10 w-56 h-56 rounded-full opacity-20" style={{ background: PALETTE.coral }} />
+        <div className="absolute -right-4 bottom-0 w-32 h-32 rounded-full opacity-10" style={{ background: "#fff" }} />
+        <Badge tone="coral">100% simulated</Badge>
+        <h1 className="font-display font-bold text-3xl sm:text-4xl text-white mt-3 max-w-lg leading-tight">Shop nothing real. Feel every detail.</h1>
+        <p className="text-white/80 mt-2 max-w-md text-sm sm:text-base">ShopNova is a mock storefront — invented products, fake prices, and a fully simulated checkout for demo purposes only.</p>
+      </section>
+
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="font-display font-semibold text-lg">{query ? `Results for "${query}"` : "Featured demo products"}</h2>
+        <span className="text-xs" style={{ color: theme.sub }}>{products.length} items</span>
+      </div>
+
+      {products.length === 0 ? (
+        <div className="text-center py-16" style={{ color: theme.sub }}>
+          <Icon name="Package" size={36} className="mx-auto mb-3" />
+          No products match that search. Try another fake product name.
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {products.map((p) => (
+            <ProductCard key={p.id} product={p} theme={theme} dark={dark} onOpen={onOpen} onAdd={onAdd} onBuy={onBuy} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProductCard({ product, theme, dark, onOpen, onAdd, onBuy }) {
+  return (
+    <div className="rounded-2xl overflow-hidden border flex flex-col group animate-slideUp" style={{ background: theme.surface, borderColor: theme.border }}>
+      <button onClick={() => onOpen(product.id)} className="text-left">
+        <Swatch product={product} className="h-32 sm:h-36 w-full transition-transform duration-300 group-hover:scale-105" />
+      </button>
+      <div className="p-3 flex flex-col gap-1.5 flex-1">
+        <button onClick={() => onOpen(product.id)} className="text-left">
+          <p className="text-sm font-semibold leading-snug line-clamp-2">{product.name}</p>
+        </button>
+        <Stars rating={product.rating} dark={dark} />
+        <PriceTag price={product.price} mrp={product.mrp} dark={dark} />
+        <div className="flex gap-2 mt-auto pt-2">
+          <button onClick={() => onAdd(product.id)} className="flex-1 text-xs font-semibold py-2 rounded-lg border" style={{ borderColor: PALETTE.primary, color: PALETTE.primary }}>Add to Cart</button>
+          <button onClick={() => onBuy(product.id)} className="flex-1 text-xs font-semibold py-2 rounded-lg text-white" style={{ background: PALETTE.primary }}>Buy Now</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Product page ---------------- */
+
+function ProductPage({ theme, dark, product, onAdd, onBuy, onBack }) {
+  const [qty, setQty] = useState(1);
+  return (
+    <div className="py-6 animate-slideUp">
+      <button onClick={onBack} className="flex items-center gap-1 text-sm mb-4" style={{ color: theme.sub }}>
+        <Icon name="ChevronLeft" size={16} /> Back to results
+      </button>
+      <div className="grid sm:grid-cols-2 gap-8">
+        <Swatch product={product} className="h-72 sm:h-96 rounded-2xl" />
+        <div>
+          <Badge>{CATEGORIES.find((c) => c.id === product.category)?.label}</Badge>
+          <h1 className="font-display font-bold text-2xl mt-2">{product.name}</h1>
+          <div className="flex items-center gap-2 mt-2">
+            <Stars rating={product.rating} dark={dark} />
+            <span className="text-xs" style={{ color: theme.sub }}>{product.rating} · {product.reviews} demo reviews</span>
+          </div>
+          <div className="mt-4"><PriceTag price={product.price} mrp={product.mrp} size="lg" dark={dark} /></div>
+          <p className="text-sm mt-4 leading-relaxed" style={{ color: theme.sub }}>{product.desc}</p>
+
+          <div className="mt-6 flex items-center gap-3">
+            <span className="text-sm font-semibold">Quantity</span>
+            <div className="flex items-center rounded-full border overflow-hidden" style={{ borderColor: theme.border }}>
+              <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="p-2" aria-label="Decrease quantity"><Icon name="Minus" size={14} /></button>
+              <span className="w-8 text-center text-sm font-semibold">{qty}</span>
+              <button onClick={() => setQty((q) => Math.min(10, q + 1))} className="p-2" aria-label="Increase quantity"><Icon name="Plus" size={14} /></button>
+            </div>
+          </div>
+
+          <div className="flex gap-3 mt-6">
+            <button onClick={() => onAdd(product.id, qty)} className="flex-1 font-semibold py-3 rounded-xl border" style={{ borderColor: PALETTE.primary, color: PALETTE.primary }}>Add to Cart</button>
+            <button onClick={() => onBuy(product.id, qty)} className="flex-1 font-semibold py-3 rounded-xl text-white" style={{ background: PALETTE.primary }}>Buy Now</button>
+          </div>
+
+          <div className="mt-6 flex items-center gap-2 text-xs" style={{ color: theme.sub }}>
+            <Icon name="Truck" size={14} /> Free demo delivery on orders above ₹2,000
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Cart ---------------- */
+
+function CartPage({ theme, dark, items, updateQty, removeFromCart, subtotal, delivery, total, onCheckout, onContinue }) {
+  if (items.length === 0) {
+    return (
+      <div className="text-center py-20 animate-slideUp" style={{ color: theme.sub }}>
+        <Icon name="ShoppingCart" size={40} className="mx-auto mb-3" />
+        <p className="font-semibold mb-1" style={{ color: theme.text }}>Your demo cart is empty</p>
+        <p className="text-sm mb-5">Add a few fictional products to see the mock checkout flow.</p>
+        <button onClick={onContinue} className="px-5 py-2.5 rounded-full text-sm font-semibold text-white" style={{ background: PALETTE.primary }}>Browse products</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="py-6 grid lg:grid-cols-3 gap-8 animate-slideUp">
+      <div className="lg:col-span-2 flex flex-col gap-3">
+        <h1 className="font-display font-bold text-xl mb-1">Your Cart</h1>
+        {items.map(({ id, qty, product }) => (
+          <div key={id} className="flex gap-3 p-3 rounded-2xl border items-center" style={{ background: theme.surface, borderColor: theme.border }}>
+            <Swatch product={product} className="w-20 h-20 rounded-xl shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold truncate">{product.name}</p>
+              <div className="mt-1"><PriceTag price={product.price} dark={dark} /></div>
+              <div className="flex items-center gap-3 mt-2">
+                <div className="flex items-center rounded-full border overflow-hidden" style={{ borderColor: theme.border }}>
+                  <button onClick={() => updateQty(id, -1)} className="p-1.5" aria-label="Decrease quantity"><Icon name="Minus" size={13} /></button>
+                  <span className="w-6 text-center text-xs font-semibold">{qty}</span>
+                  <button onClick={() => updateQty(id, 1)} className="p-1.5" aria-label="Increase quantity"><Icon name="Plus" size={13} /></button>
+                </div>
+                <button onClick={() => removeFromCart(id)} className="text-xs font-medium flex items-center gap-1" style={{ color: PALETTE.coral }}>
+                  <Icon name="X" size={13} /> Remove
+                </button>
+              </div>
+            </div>
+            <div className="text-sm font-bold font-mono hidden sm:block">{fmt(product.price * qty)}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-2xl border p-5 h-fit sticky top-28" style={{ background: theme.surface, borderColor: theme.border }}>
+        <h2 className="font-display font-semibold mb-4">Order Summary</h2>
+        <Row label="Subtotal" value={fmt(subtotal)} sub={theme.sub} />
+        <Row label="Delivery (demo)" value={delivery === 0 ? "Free" : fmt(delivery)} sub={theme.sub} />
+        <div className="border-t my-3" style={{ borderColor: theme.border }} />
+        <Row label="Total" value={fmt(total)} bold />
+        <button onClick={onCheckout} className="w-full mt-5 py-3 rounded-xl font-semibold text-white" style={{ background: PALETTE.primary }}>Proceed to Checkout</button>
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value, sub, bold }) {
+  return (
+    <div className="flex items-center justify-between mb-2">
+      <span className={`text-sm ${bold ? "font-bold" : ""}`}>{label}</span>
+      <span className={`text-sm font-mono ${bold ? "font-bold text-base" : ""}`} style={{ color: bold ? undefined : sub }}>{value}</span>
+    </div>
+  );
+}
+
+/* ---------------- Checkout ---------------- */
+
+const PAYMENT_OPTIONS = [
+  { id: "card", label: "Demo Credit/Debit Card", icon: "CreditCard" },
+  { id: "upi", label: "Demo UPI", icon: "Smartphone" },
+  { id: "cod", label: "Demo Cash on Delivery", icon: "Truck" },
+  { id: "wallet", label: "Demo Wallet", icon: "Wallet" },
+];
+
+function CheckoutPage({ theme, dark, step, setStep, address, setAddress, paymentMethod, setPaymentMethod, subtotal, delivery, total, items, onPlaceOrder }) {
+  const steps = ["Address", "Payment", "Review"];
+
+  function field(key, label, placeholder) {
+    return (
+      <label className="block mb-3">
+        <span className="text-xs font-semibold" style={{ color: theme.sub }}>{label}</span>
+        <input
+          value={address[key]}
+          onChange={(e) => setAddress((a) => ({ ...a, [key]: e.target.value }))}
+          placeholder={placeholder}
+          className="w-full mt-1 px-3 py-2.5 rounded-xl border text-sm outline-none"
+          style={{ background: theme.surfaceAlt, borderColor: theme.border, color: theme.text }}
+        />
+      </label>
+    );
+  }
+
+  return (
+    <div className="py-6 max-w-2xl mx-auto animate-slideUp">
+      <h1 className="font-display font-bold text-xl mb-1">Demo Checkout</h1>
+      <p className="text-xs mb-6" style={{ color: theme.sub }}>Nothing you enter here is saved, stored, or sent anywhere.</p>
+
+      <div className="flex items-center gap-2 mb-6">
+        {steps.map((s, i) => (
+          <Fragment key={s}>
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: i <= step ? PALETTE.primary : theme.surfaceAlt, color: i <= step ? "#fff" : theme.sub }}>{i + 1}</div>
+              <span className="text-xs font-medium hidden sm:inline" style={{ color: i <= step ? theme.text : theme.sub }}>{s}</span>
+            </div>
+            {i < steps.length - 1 && <div className="flex-1 h-px" style={{ background: theme.border }} />}
+          </Fragment>
+        ))}
+      </div>
+
+      <div className="rounded-2xl border p-5" style={{ background: theme.surface, borderColor: theme.border }}>
+        {step === 0 && (
+          <div>
+            <h2 className="font-display font-semibold mb-1 flex items-center gap-2"><Icon name="MapPin" size={16} /> Delivery Address</h2>
+            <p className="text-xs mb-4" style={{ color: theme.sub }}>Example / placeholder data — feel free to edit.</p>
+            {field("fullName", "Full Name", "e.g. Aarav Sharma")}
+            {field("mobile", "Mobile Number", "e.g. 98765 43210")}
+            {field("house", "House / Building", "e.g. Flat 12B, Silverline Residency")}
+            {field("street", "Street", "e.g. MG Road")}
+            <div className="grid grid-cols-2 gap-3">
+              {field("city", "City", "e.g. Pune")}
+              {field("state", "State", "e.g. Maharashtra")}
+            </div>
+            {field("pin", "PIN Code", "e.g. 411001")}
+            <button onClick={() => setStep(1)} className="w-full mt-2 py-3 rounded-xl font-semibold text-white" style={{ background: PALETTE.primary }}>Continue to Payment</button>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div>
+            <h2 className="font-display font-semibold mb-1">Mock Payment Method</h2>
+            <p className="text-xs mb-4" style={{ color: theme.sub }}>All fields below are simulated. Never enter real card or bank details anywhere in this demo.</p>
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              {PAYMENT_OPTIONS.map((opt) => {
+                const active = paymentMethod === opt.id;
+                return (
+                  <button key={opt.id} onClick={() => setPaymentMethod(opt.id)} className="flex flex-col items-center gap-1.5 py-4 rounded-xl border text-xs font-semibold" style={{ borderColor: active ? PALETTE.primary : theme.border, background: active ? `${PALETTE.primary}14` : "transparent", color: active ? PALETTE.primary : theme.text }}>
+                    <Icon name={opt.icon} size={18} />
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rounded-xl p-4 mb-4 text-sm font-mono" style={{ background: theme.surfaceAlt }}>
+              {paymentMethod === "card" && <div>Demo Card Number: XXXX XXXX XXXX 4242<br />Demo Expiry: 12/29 &nbsp; Demo CVV: ***</div>}
+              {paymentMethod === "upi" && <div>Demo UPI ID: demo@mock</div>}
+              {paymentMethod === "cod" && <div>Pay a fictional amount to a fictional courier on a fictional delivery.</div>}
+              {paymentMethod === "wallet" && <div>Demo Wallet Balance: ₹10,000.00 (simulated)</div>}
+            </div>
+
+            <div className="flex gap-3">
+              <button onClick={() => setStep(0)} className="flex-1 py-3 rounded-xl font-semibold border" style={{ borderColor: theme.border }}>Back</button>
+              <button onClick={() => setStep(2)} className="flex-1 py-3 rounded-xl font-semibold text-white" style={{ background: PALETTE.primary }}>Review Order</button>
+            </div>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div>
+            <h2 className="font-display font-semibold mb-3">Review & Place Order</h2>
+            <div className="text-sm mb-3">
+              <p className="font-semibold mb-1">Deliver to</p>
+              <p style={{ color: theme.sub }}>{address.fullName} · {address.mobile}</p>
+              <p style={{ color: theme.sub }}>{address.house}, {address.street}, {address.city}, {address.state} — {address.pin}</p>
+            </div>
+            <div className="text-sm mb-4">
+              <p className="font-semibold mb-1">Payment</p>
+              <p style={{ color: theme.sub }}>{PAYMENT_OPTIONS.find((p) => p.id === paymentMethod)?.label}</p>
+            </div>
+            <div className="rounded-xl p-3 mb-4" style={{ background: theme.surfaceAlt }}>
+              <Row label="Subtotal" value={fmt(subtotal)} sub={theme.sub} />
+              <Row label="Delivery (demo)" value={delivery === 0 ? "Free" : fmt(delivery)} sub={theme.sub} />
+              <div className="border-t my-2" style={{ borderColor: theme.border }} />
+              <Row label="Total" value={fmt(total)} bold />
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setStep(1)} className="flex-1 py-3 rounded-xl font-semibold border" style={{ borderColor: theme.border }}>Back</button>
+              <button onClick={onPlaceOrder} className="flex-1 py-3 rounded-xl font-semibold text-white" style={{ background: PALETTE.coral }}>Place Demo Order</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Success ---------------- */
+
+function SuccessPage({ theme, dark, order, onHome }) {
+  return (
+    <div className="py-10 max-w-lg mx-auto text-center animate-slideUp">
+      <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 animate-pop" style={{ background: `${PALETTE.mint}22` }}>
+        <Icon name="CheckCircle2" size={34} color={PALETTE.mint} />
+      </div>
+      <h1 className="font-display font-bold text-2xl mb-1">Demo order placed!</h1>
+      <p className="text-sm mb-6" style={{ color: theme.sub }}>This is a simulated order confirmation.</p>
+
+      <div className="rounded-2xl border p-5 text-left" style={{ background: theme.surface, borderColor: theme.border }}>
+        <Row label="Order ID" value={order.id} bold />
+        <Row label="Estimated delivery" value={order.date} sub={theme.sub} />
+        <Row label="Payment method" value={PAYMENT_OPTIONS.find((p) => p.id === order.payment)?.label} sub={theme.sub} />
+        <div className="border-t my-3" style={{ borderColor: theme.border }} />
+        <p className="text-xs font-semibold mb-1">Delivering to</p>
+        <p className="text-sm" style={{ color: theme.sub }}>
+          {order.address.fullName} · {order.address.mobile}<br />
+          {order.address.house}, {order.address.street}, {order.address.city}, {order.address.state} — {order.address.pin}
+        </p>
+        <div className="border-t my-3" style={{ borderColor: theme.border }} />
+        <Row label="Total paid (simulated)" value={fmt(order.total)} bold />
+      </div>
+
+      <div className="mt-5 rounded-xl p-3 text-xs font-medium flex items-start gap-2" style={{ background: `${PALETTE.coral}18`, color: PALETTE.coral }}>
+        <Icon name="ShieldAlert" size={15} className="shrink-0 mt-0.5" />
+        This is a simulated order. No real payment was made and no real order was placed.
+      </div>
+
+      <button onClick={onHome} className="mt-6 px-6 py-3 rounded-xl font-semibold text-white" style={{ background: PALETTE.primary }}>Back to store</button>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script>
+</body>
+</html>
